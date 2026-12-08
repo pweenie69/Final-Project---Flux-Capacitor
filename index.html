@@ -1,0 +1,1547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Re-Engineering Doc's Flux Capacitor</title>
+<meta name="description" content="ASTR 12600 final project: testing the time travel claims in Back to the Future.">
+<style>
+:root {
+  --bg: #ffffff;
+  --bg2: #f3f4f6;
+  --ink: #1b1c1f;
+  --ink2: #464a52;
+  --ink3: #7b7f88;
+  --rule: #e1e3e7;
+  --ui: #4b5563;
+  --busted: #c62828;
+  --plausible: #b26a00;
+  --confirmed: #2e7d32;
+  --stage: #07090d;
+  --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --mono: Consolas, "SF Mono", Menlo, monospace;
+  --math: "Cambria Math", Cambria, "Times New Roman", serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--stage); }
+body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 470px;
+  height: 100vh;
+  overflow: hidden;
+  font-family: var(--sans);
+  color: var(--ink);
+}
+button { font-family: inherit; }
+a { color: var(--ink2); }
+
+#stage { position: relative; overflow: hidden; background: var(--stage); }
+#stage canvas { display: block; touch-action: none; }
+.labels { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.stage-title { position: absolute; left: 24px; top: 20px; z-index: 2; color: #f2f3f5; pointer-events: none; }
+.stage-title h1 { font: 700 26px/1.2 var(--sans); margin: 0; }
+.stage-title p { margin: 4px 0 0; font-size: 14px; color: #9aa1ab; }
+.hint { position: absolute; left: 24px; bottom: 18px; z-index: 2; font-size: 13px; color: #7c838d; pointer-events: none; }
+.tag3d {
+  --c: #fff;
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 12px var(--sans);
+  color: #eef0f3;
+  padding: 3px 8px;
+  border: 1px solid rgba(255, 255, 255, .15);
+  border-radius: 4px;
+  background: rgba(9, 11, 15, .8);
+  white-space: nowrap;
+  user-select: none;
+}
+.tag3d i { width: 8px; height: 8px; background: var(--c); border-radius: 50%; }
+.tag3d { transition: border-color .25s, background .25s, transform .25s; }
+.tag3d:hover, .tag3d.on { border-color: var(--c); }
+.tag3d:hover { background: rgba(20, 24, 31, .92); }
+.page.enter { animation: pageIn .35s ease-out; }
+@keyframes pageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+nav button { transition: color .2s, border-color .2s; }
+.buttons button { transition: background .15s, border-color .15s, color .15s; }
+.results td { transition: color .2s; }
+@media (prefers-reduced-motion: reduce) { .page.enter { animation: none; } }
+
+#panel { background: var(--bg); overflow-y: auto; }
+nav {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--bg);
+  border-bottom: 1px solid var(--rule);
+  padding: 12px 16px 0;
+  display: flex;
+  gap: 0;
+  flex-wrap: wrap;
+}
+nav button {
+  background: none;
+  border: 0;
+  padding: 8px 9px 10px;
+  font-size: 14px;
+  color: var(--ink2);
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+}
+nav button:hover { color: var(--ink); }
+nav button.current { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+
+.page { padding: 24px 28px 52px; }
+.meta { font-size: 14px; color: var(--ink3); margin: 0 0 4px; font-weight: 600; }
+.page h2 { font: 700 27px/1.25 var(--sans); margin: 0 0 14px; }
+.page p { font-size: 15px; line-height: 1.6; margin: 0 0 12px; }
+.sec { margin-top: 26px; }
+.sec h3 { font: 700 16px var(--sans); margin: 0 0 10px; }
+.formula { font: italic 22px var(--math); text-align: center; padding: 12px 10px; background: var(--bg2); border-radius: 6px; margin: 2px 0 14px; }
+
+.buttons { display: inline-flex; gap: 6px; margin: 0 0 14px; flex-wrap: wrap; }
+.buttons button { background: #fff; border: 1px solid #cfd3d9; border-radius: 6px; color: var(--ink); font-size: 14px; padding: 6px 12px; cursor: pointer; }
+.buttons button:hover { border-color: var(--ink3); }
+.buttons button.on { background: var(--ui); border-color: var(--ui); color: #fff; }
+
+label.slider { display: block; margin: 14px 0; }
+.slider-top { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--ink2); margin-bottom: 6px; }
+.slider-top output { font: 14px var(--mono); color: var(--ink2); text-align: right; }
+input[type=range] { width: 100%; accent-color: var(--ui); margin: 0; }
+
+.results { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
+.results th { text-align: left; font-weight: 400; color: var(--ink2); padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+.results td { text-align: right; font: 14px var(--mono); padding: 8px 0; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+.results tr.bold td { font-weight: 700; color: var(--ink); }
+.work { margin-top: 14px; background: var(--bg2); border-radius: 6px; padding: 10px 14px; font: 13.5px/1.7 var(--mono); overflow-wrap: anywhere; }
+.work small { display: block; font: 600 13px var(--sans); color: var(--ink2); margin-bottom: 2px; }
+sup, sub { font-size: .72em; line-height: 0; }
+em { font-style: normal; color: var(--ink3); }
+
+.gauge { margin: 18px 0 6px; }
+.gauge small { display: block; font-size: 13px; color: var(--ink2); margin-bottom: 10px; }
+.track { position: relative; height: 8px; background: var(--bg2); border-radius: 4px; }
+.track .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ui); opacity: .25; border-radius: 4px; }
+.track .need { position: absolute; left: 50%; top: -5px; bottom: -5px; width: 2px; background: var(--ink); }
+.track .dot { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--ui); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--ui); }
+.ticks { position: relative; height: 20px; margin-top: 8px; font: 12px var(--mono); color: var(--ink3); }
+.ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.ticks span:first-child { transform: none; }
+.ticks span:last-child { transform: translateX(-100%); }
+
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 12px; }
+.pair div { padding: 10px 14px; background: var(--bg2); border-radius: 6px; }
+.pair span { display: block; font-size: 13px; color: var(--ink2); }
+.pair b { display: block; font: 700 19px/1.3 var(--sans); margin-top: 2px; }
+
+.verdict { border-radius: 6px; padding: 12px 16px; border: 1px solid; }
+.verdict b { display: block; font-size: 19px; margin-bottom: 4px; }
+.verdict p { margin: 0; }
+.verdict.busted { background: #fdf3f3; border-color: #f0c4c4; }
+.verdict.busted b { color: var(--busted); }
+.verdict.plausible { background: #fdf7ee; border-color: #edd3a8; }
+.verdict.plausible b { color: var(--plausible); }
+.verdict.confirmed { background: #f2f8f2; border-color: #bfdcc1; }
+.verdict.confirmed b { color: var(--confirmed); }
+.note { margin-top: 12px; padding: 10px 14px; background: var(--bg2); border-radius: 6px; font-size: 14.5px; line-height: 1.55; }
+
+.contents { list-style: none; padding: 0; margin: 18px 0 16px; }
+.contents button { display: grid; grid-template-columns: 12px 1fr auto; gap: 12px; align-items: baseline; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--rule); padding: 12px 2px; cursor: pointer; color: var(--ink); }
+.contents li:last-child button { border-bottom: 1px solid var(--rule); }
+.contents i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.contents b { display: block; font-size: 16px; }
+.contents button:hover b { text-decoration: underline; }
+.contents span span { display: block; font-size: 14px; color: var(--ink2); margin-top: 1px; }
+.contents em { font-size: 13px; white-space: nowrap; }
+
+.scores { width: 100%; border-collapse: collapse; }
+.scores td { padding: 11px 0; border-bottom: 1px solid var(--rule); vertical-align: top; font-size: 14px; line-height: 1.5; }
+.scores td:last-child { text-align: right; padding-left: 16px; font-weight: 700; white-space: nowrap; }
+.scores b { display: block; margin-bottom: 1px; }
+.scores span { color: var(--ink2); }
+.busted-text { color: var(--busted); }
+.plausible-text { color: var(--plausible); }
+.confirmed-text { color: var(--confirmed); }
+.concepts { width: 100%; border-collapse: collapse; font-size: 14px; }
+.concepts th, .concepts td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.concepts th { font-weight: 600; color: var(--ink2); }
+.concepts td:first-child { white-space: nowrap; }
+ol.refs { padding-left: 20px; margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink2); }
+ol.refs li { margin-bottom: 6px; }
+#chart { width: 100%; height: 180px; display: block; margin-top: 4px; border: 1px solid var(--rule); border-radius: 6px; }
+.sign { margin-top: 32px !important; font-size: 13px !important; color: var(--ink3); }
+
+@media (max-width: 900px) {
+  body { display: block; height: auto; overflow-y: auto; overflow-x: hidden; }
+  #stage { height: 58vh; }
+  #stage canvas { max-width: 100%; }
+  #panel { overflow: visible; }
+  nav { padding: 8px 10px 0; }
+  .page { padding: 22px 16px 44px; }
+  .stage-title { left: 16px; top: 14px; }
+  .stage-title h1 { font-size: 21px; }
+  .hint { display: none; }
+}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="stage">
+  <div class="stage-title">
+    <h1>Re-Engineering Doc's Flux Capacitor</h1>
+    <p>Testing the time travel claims in <i>Back to the Future</i> (1985)</p>
+  </div>
+  <div class="hint">Drag to look around. Click an arm of the flux capacitor.</div>
+</div>
+<aside id="panel">
+  <nav>
+    <button data-go="home">Intro</button>
+    <button data-go="power">1. Power</button>
+    <button data-go="speed">2. Speed</button>
+    <button data-go="energy">3. Energy</button>
+    <button data-go="fuel">Bonus</button>
+    <button data-go="verdict">Verdicts</button>
+  </nav>
+  <div id="page" class="page"></div>
+</aside>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+
+const neededPower = 1.21e9;
+const mph = 0.44704;
+const movieSpeed = 88 * mph;
+const jumpYears = 30;
+
+const c = 299792458;
+const sunLuminosity = 3.828e26;
+const AU = 1.495978707e11;
+const sunRadius = 6.957e8;
+const year = 3.15576e7;
+const ageOfUniverse = 13.8e9;
+const worldEnergyPerYear = 6.2e20;
+const halfLives = { 'Pu-239': 24110, 'Pu-238': 87.7, 'Pu-241': 14.29 };
+
+function power(energy, time) {
+  return energy / time;
+}
+
+function flux(distance) {
+  return sunLuminosity / (4 * Math.PI * distance * distance);
+}
+
+function fractionLeft(years, halfLife) {
+  return Math.pow(0.5, years / halfLife);
+}
+
+function gammaMinusOne(eps) {
+  const beta = 1 - eps;
+  const root = Math.sqrt(eps * (2 - eps));
+  return (beta * beta) / (root * (1 + root));
+}
+
+function gamma(eps) {
+  return 1 + gammaMinusOne(eps);
+}
+
+function epsForGamma(g) {
+  const beta = Math.sqrt(1 - 1 / (g * g));
+  return 1 / (g * g) / (1 + beta);
+}
+
+const eps88 = 1 - movieSpeed / c;
+const epsGamma30 = epsForGamma(30);
+const speedPresets = { '88': eps88, 'g30': epsGamma30, '9999': 1e-4 };
+
+function sci(x) {
+  if (x === 0) return '0';
+  let exponent = Math.floor(Math.log10(Math.abs(x)));
+  let mantissa = x / Math.pow(10, exponent);
+  if (Math.abs(mantissa) >= 9.995) {
+    mantissa /= 10;
+    exponent += 1;
+  }
+  return mantissa.toFixed(2) + ' × 10<sup>' + exponent + '</sup>';
+}
+
+function round(x) {
+  if (!isFinite(x)) return '∞';
+  if (Math.abs(x) >= 1000) return Math.round(x).toLocaleString('en-US');
+  if (Math.abs(x) >= 0.01 || x === 0) return String(Number(x.toPrecision(3)));
+  return sci(x);
+}
+
+function bigNumber(x) {
+  if (x >= 1e18) return sci(x);
+  if (x >= 1e15) return round(x / 1e15) + ' quadrillion';
+  if (x >= 1e12) return round(x / 1e12) + ' trillion';
+  if (x >= 1e9) return round(x / 1e9) + ' billion';
+  if (x >= 1e6) return round(x / 1e6) + ' million';
+  return round(x);
+}
+
+function formatTime(s) {
+  if (s < 1e-15) return sci(s) + ' s';
+  if (s < 1e-12) return round(s * 1e15) + ' fs';
+  if (s < 1e-9) return round(s * 1e12) + ' ps';
+  if (s < 1e-6) return round(s * 1e9) + ' ns';
+  if (s < 1e-3) return round(s * 1e6) + ' µs';
+  if (s < 1) return round(s * 1e3) + ' ms';
+  if (s < 120) return round(s) + ' s';
+  if (s < 7200) return round(s / 60) + ' min';
+  if (s < 172800) return round(s / 3600) + ' hours';
+  if (s < year) return round(s / 86400) + ' days';
+
+  const years = s / year;
+  let text = years < 1e6 ? round(years) : bigNumber(years);
+  text += Math.abs(years - 1) < 1e-9 ? ' year' : ' years';
+  if (years > 0.05 * ageOfUniverse) {
+    text += ' <em>(' + bigNumber(years / ageOfUniverse) + ' × the age of the universe)</em>';
+  }
+  return text;
+}
+
+function formatPower(watts) {
+  if (watts >= 1e15) return sci(watts) + ' W';
+  if (watts >= 1e12) return round(watts / 1e12) + ' TW';
+  if (watts >= 1e9) return round(watts / 1e9) + ' GW';
+  if (watts >= 1e6) return round(watts / 1e6) + ' MW';
+  if (watts >= 1e3) return round(watts / 1e3) + ' kW';
+  return round(watts) + ' W';
+}
+
+function formatEnergy(joules) {
+  if (joules >= 1e15) return sci(joules) + ' J';
+  if (joules >= 1e12) return round(joules / 1e12) + ' TJ';
+  if (joules >= 1e9) return round(joules / 1e9) + ' GJ';
+  if (joules >= 1e6) return round(joules / 1e6) + ' MJ';
+  if (joules >= 1e3) return round(joules / 1e3) + ' kJ';
+  return round(joules) + ' J';
+}
+
+function formatArea(m2) {
+  if (m2 >= 1e6) return round(m2 / 1e6) + ' km²';
+  return round(m2) + ' m²';
+}
+
+function formatDistance(d) {
+  if (d <= sunRadius * 1.001) return "the Sun's surface";
+  if (d < 20 * sunRadius) return round(d / sunRadius) + ' solar radii';
+  return round(d / AU) + ' AU';
+}
+
+function formatSpeed(eps) {
+  const beta = 1 - eps;
+  if (beta < 1e-3) return round(beta * c / mph) + ' mph';
+  if (eps < 1e-6) return 'c − ' + sci(eps * c) + ' m/s';
+  return beta.toPrecision(eps < 1e-3 ? 6 : 4) + 'c';
+}
+
+function compareToNeeded(ratio) {
+  if (ratio >= 1) return bigNumber(ratio) + ' times what it needs';
+  return bigNumber(1 / ratio) + ' times too little';
+}
+
+const inputs = {
+  boltEnergy: 1e9,
+  boltTime: 3e-5,
+  sunDistance: 1,
+  panelArea: 2,
+  eps: epsGamma30,
+  carMass: 1230,
+  isotope: 'Pu-239',
+  years: 30,
+};
+let currentPage = 'home';
+let powerSource = 'lightning';
+let charge = 0;      // brief glow on the flux capacitor whenever an input changes
+let flyTo = null;    // camera glide target set by showPage()
+
+const sliders = {
+  boltEnergy: { label: 'Energy in the bolt', min: 1e8, max: 1e10, log: true, show: formatEnergy },
+  boltTime: { label: 'How long the bolt lasts', min: 1e-5, max: 1, log: true, show: formatTime },
+  sunDistance: { label: 'Distance from the Sun', min: sunRadius / AU, max: 5, log: true, show: v => formatDistance(v * AU) },
+  panelArea: { label: 'Collector area', min: 1, max: 1e7, log: true, show: formatArea },
+  eps: { label: 'Speed of the DeLorean', min: eps88, max: 1e-4, log: true, show: formatSpeed },
+  carMass: { label: 'Mass of the car', min: 800, max: 3000, step: 10, show: v => round(v) + ' kg' },
+  years: { label: 'Years in storage', min: 1, max: 1e5, log: true, show: v => round(v) + (Math.round(v) === 1 ? ' year' : ' years') },
+};
+
+function valueToSlider(key, value) {
+  const s = sliders[key];
+  if (!s.log) return value;
+  const lo = Math.log10(s.min);
+  const hi = Math.log10(s.max);
+  return Math.round(1000 * (Math.log10(value) - lo) / (hi - lo));
+}
+
+function sliderToValue(key, position) {
+  const s = sliders[key];
+  if (!s.log) return Number(position);
+  const lo = Math.log10(s.min);
+  const hi = Math.log10(s.max);
+  return Math.pow(10, lo + (hi - lo) * position / 1000);
+}
+
+function sliderHTML(key) {
+  const s = sliders[key];
+  const min = s.log ? 0 : s.min;
+  const max = s.log ? 1000 : s.max;
+  const step = s.log ? 1 : (s.step || 1);
+  return `
+    <label class="slider">
+      <span class="slider-top"><span>${s.label}</span><output data-for="${key}">${s.show(inputs[key])}</output></span>
+      <input type="range" data-key="${key}" min="${min}" max="${max}" step="${step}" value="${valueToSlider(key, inputs[key])}">
+    </label>`;
+}
+
+function speedButtons() {
+  return `
+    <div class="buttons">
+      <button data-speed="88">88 mph</button>
+      <button data-speed="g30">γ = 30</button>
+      <button data-speed="9999">0.9999c</button>
+    </div>`;
+}
+
+function section(title, body) {
+  return `<section class="sec"><h3>${title}</h3>${body}</section>`;
+}
+
+function resultsTable(rows) {
+  let html = '<table class="results">';
+  for (const [label, value, bold] of rows) {
+    html += `<tr${bold ? ' class="bold"' : ''}><th>${label}</th><td>${value}</td></tr>`;
+  }
+  return html + '</table>';
+}
+
+function workBox(lines) {
+  return `<div class="work"><small>Worked calculation</small>${lines.join('<br>')}</div>`;
+}
+
+function movieVsPhysics(movie, physics) {
+  return `
+    <div class="pair">
+      <div><span>In the movie</span><b>${movie}</b></div>
+      <div><span>What the physics says</span><b>${physics}</b></div>
+    </div>`;
+}
+
+function verdictBox(v) {
+  return `<div class="verdict ${v.type}"><b>${v.title}</b><p>${v.text}</p></div>`;
+}
+
+function powerGauge(ratio) {
+  const place = e => (e + 9) / 18 * 100;
+  const dot = Math.max(0, Math.min(100, place(Math.log10(ratio))));
+  let ticks = '';
+  for (const e of [-9, -6, -3, 0, 3, 6, 9]) {
+    const text = e === 0 ? '1.21 GW' : '10<sup>' + e + '</sup>';
+    ticks += `<span style="left:${place(e)}%">${text}</span>`;
+  }
+  return `
+    <div class="gauge">
+      <small>Power compared with what the car needs (log scale)</small>
+      <div class="track"><div class="fill" style="width:${dot}%"></div><div class="need"></div><div class="dot" style="left:${dot}%"></div></div>
+      <div class="ticks">${ticks}</div>
+    </div>`;
+}
+
+function homePage() {
+  return `
+    <p class="meta">Introduction</p>
+    <h2>Could Doc's time machine actually work?</h2>
+    <p>This project rebuilds the flux capacitor from the 1985 classic <i>Back to the Future</i> as an interactive 3D model, and uses it to test how accurate the movie's claims about time travel are.</p>
+    <p>It uses three physics concepts from ASTR 12600: luminosity and flux (Lesson 2), time and half-life (Lesson 3), and special relativity (Lesson 8). Each arm of the flux capacitor tests one claim:</p>
+    <ol class="contents">
+      <li><button data-go="power" style="--c:#ffb547"><i></i><span><b>Claim 1: Power</b><span>Does the lightning that hits the clock tower have enough power for 1.21 gigawatts? Could sunlight do it instead?</span></span><em>Lesson 2</em></button></li>
+      <li><button data-go="speed" style="--c:#4fd8ff"><i></i><span><b>Claim 2: Speed</b><span>Is 88 mph fast enough to travel 30 years through time?</span></span><em>Lesson 8</em></button></li>
+      <li><button data-go="energy" style="--c:#b48cff"><i></i><span><b>Claim 3: Energy</b><span>How much energy would that trip take, and how long would 1.21 GW need to supply it?</span></span><em>Lesson 8</em></button></li>
+      <li><button data-go="fuel" style="--c:#f2c418"><i></i><span><b>Bonus: Plutonium</b><span>Would Doc's plutonium decay over 30 years?</span></span><em>Lesson 3</em></button></li>
+      <li><button data-go="verdict" style="--c:#9ca3af"><i></i><span><b>Verdicts</b><span>The calculated values next to the movie's numbers.</span></span><em></em></button></li>
+    </ol>
+    <p>Every section has sliders, so you can change the inputs and watch the results change. Each one ends by comparing the calculated values with the numbers quoted in the movie, then gives a verdict.</p>
+    <p class="sign">Peyton Wehner · ASTR 12600 · Autumn 2026<br>This site was created through vibecoding (AI-assisted coding).</p>`;
+}
+
+function powerPage() {
+  let physics;
+  if (powerSource === 'lightning') {
+    physics = `
+      <div class="formula">P = E / t</div>
+      <p>Power is energy divided by time. A lightning bolt carries a lot of energy, but it all arrives in about 30 microseconds, so the power is huge for a very short time.</p>`;
+  } else {
+    physics = `
+      <div class="formula">F = L / 4πd² &nbsp;&nbsp; P = F × A</div>
+      <p>Sunlight spreads over a bigger and bigger sphere as it leaves the Sun, so the flux F drops with the square of the distance d. A collector with area A picks up P = F × A. This assumes a perfect collector that keeps all of it.</p>`;
+  }
+  const controls = powerSource === 'lightning'
+    ? sliderHTML('boltEnergy') + sliderHTML('boltTime')
+    : sliderHTML('sunDistance') + sliderHTML('panelArea');
+
+  return `
+    <p class="meta">Claim 1 · Lesson 2</p>
+    <h2>Is there enough power for 1.21 gigawatts?</h2>
+    ${section('The claim', `<p>Doc says the flux capacitor needs 1.21 gigawatts ("jigowatts"). In 1955 there's no plutonium, so the only source strong enough is the lightning bolt that hits the clock tower. This section also tests sunlight as another way to power it.</p>`)}
+    ${section('The physics', `
+      <div class="buttons">
+        <button data-source="lightning" class="${powerSource === 'lightning' ? 'on' : ''}">Lightning</button>
+        <button data-source="solar" class="${powerSource === 'solar' ? 'on' : ''}">Sunlight</button>
+      </div>
+      ${physics}`)}
+    ${section('The numbers', controls + '<div id="out"></div>')}
+    ${section('Verdict', '<div id="verdict"></div>')}`;
+}
+
+function updatePower() {
+  if (powerSource === 'lightning') {
+    const P = power(inputs.boltEnergy, inputs.boltTime);
+    const ratio = P / neededPower;
+    const runTime = inputs.boltEnergy / neededPower;
+    const out = resultsTable([
+      ['Power of the bolt', formatPower(P), true],
+      ['Compared with 1.21 GW', compareToNeeded(ratio)],
+      ['How long it could run the car', formatTime(runTime)],
+    ]) + powerGauge(ratio) + workBox([
+      `P = E / t = ${sci(inputs.boltEnergy)} J ÷ ${sci(inputs.boltTime)} s`,
+      `&nbsp;&nbsp;= ${sci(P)} W`,
+    ]);
+    let verdict;
+    if (ratio >= 1) {
+      verdict = {
+        type: 'plausible',
+        title: 'Plausible, barely',
+        text: `The bolt peaks at ${formatPower(P)}, about ${bigNumber(ratio)} times what the car needs. But its total energy would only run the flux capacitor for ${formatTime(runTime)}, so the car has to be in exactly the right spot at exactly the right moment. That only works because Doc knows the time of the strike to the second.`,
+      };
+    } else {
+      verdict = {
+        type: 'busted',
+        title: 'Busted',
+        text: `Spread over ${formatTime(inputs.boltTime)}, this bolt only reaches ${formatPower(P)}, which is ${compareToNeeded(ratio)}.`,
+      };
+    }
+    return { out, compare: movieVsPhysics('1.21 GW needed', `${formatPower(P)} for ${formatTime(inputs.boltTime)}`), verdict };
+  }
+
+  const d = inputs.sunDistance * AU;
+  const F = flux(d);
+  const P = F * inputs.panelArea;
+  const ratio = P / neededPower;
+  const areaNeeded = neededPower / F;
+  const atSurface = flux(sunRadius) * inputs.panelArea;
+  const out = resultsTable([
+    ['Flux at this distance', round(F) + ' W/m²'],
+    ['Power collected', formatPower(P), true],
+    ['Compared with 1.21 GW', compareToNeeded(ratio)],
+    ['Collector you would need here', formatArea(areaNeeded)],
+    ["Same collector at the Sun's surface", formatPower(atSurface)],
+  ]) + powerGauge(ratio) + workBox([
+    `F = L / 4πd² = ${sci(sunLuminosity)} W ÷ (4π × (${sci(d)} m)²)`,
+    `&nbsp;&nbsp;= ${sci(F)} W/m²`,
+    `P = F × A = ${sci(F)} W/m² × ${round(inputs.panelArea)} m² = ${sci(P)} W`,
+  ]);
+  let verdict;
+  if (ratio >= 1) {
+    verdict = {
+      type: 'plausible',
+      title: 'Possible, not practical',
+      text: `A ${formatArea(inputs.panelArea)} collector at ${formatDistance(d)} gets ${formatPower(P)}. It works on paper, but the collector is far bigger than the car.`,
+    };
+  } else {
+    let surfaceText = `at the Sun's surface the same collector gets ${formatPower(atSurface)}`;
+    if (atSurface < neededPower) surfaceText += `, still ${round(neededPower / atSurface)} times short`;
+    verdict = {
+      type: 'busted',
+      title: 'Busted',
+      text: `A ${formatArea(inputs.panelArea)} collector at ${formatDistance(d)} gets ${formatPower(P)}, ${compareToNeeded(ratio)}. To reach 1.21 GW here you'd need ${formatArea(areaNeeded)} of perfect panels. Getting closer doesn't fix it: ${surfaceText}. This is why Doc needed lightning.`,
+    };
+  }
+  return { out, compare: movieVsPhysics('1.21 GW needed', `${formatPower(P)} from ${formatArea(inputs.panelArea)}`), verdict };
+}
+
+function speedPage() {
+  return `
+    <p class="meta">Claim 2 · Lesson 8</p>
+    <h2>Is 88 mph fast enough?</h2>
+    ${section('The claim', `<p>Doc says time travel starts when the car hits 88 miles per hour. At that speed Marty travels 30 years, from 1985 back to 1955.</p>`)}
+    ${section('The physics', `
+      <div class="formula">Δt = γ Δt<sub>0</sub> &nbsp;&nbsp; γ = 1 / √(1 − v²/c²)</div>
+      <p>In special relativity a moving clock runs slow. This is the twin paradox, with the DeLorean as the twin who travels. If 30 years pass on Earth (Δt), Marty's own clock only shows Δt₀ = 30 years ÷ γ. The faster he goes, the bigger γ gets and the further ahead he ends up.</p>`)}
+    ${section('The numbers', speedButtons() + sliderHTML('eps') + '<div id="out"></div>')}
+    ${section('Verdict', '<div id="verdict"></div>')}`;
+}
+
+function updateSpeed() {
+  const g = gamma(inputs.eps);
+  const gm1 = gammaMinusOne(inputs.eps);
+  const beta = 1 - inputs.eps;
+  const earthTime = jumpYears * year;
+  const martyTime = earthTime / g;
+  const gammaText = g < 1.001 ? '1 + ' + sci(gm1) : round(g);
+  const betaText = beta < 1e-3 ? sci(beta) : beta.toPrecision(6);
+
+  const gm1At88 = gammaMinusOne(eps88);
+  const aheadAt88 = earthTime * gm1At88 / (1 + gm1At88);
+  const neededMph = (1 - epsGamma30) * c / mph;
+
+  const out = `
+    <div class="pair">
+      <div><span>Time on Earth</span><b>30 years</b></div>
+      <div><span>Time for Marty</span><b>${formatTime(martyTime)}</b></div>
+    </div>` + resultsTable([
+      ['Speed', formatSpeed(inputs.eps)],
+      ['Lorentz factor γ', gammaText, true],
+      ['How far ahead Marty ends up', formatTime(earthTime - martyTime)],
+    ]) + workBox([
+      `γ = 1 / √(1 − (${betaText})²) = ${gammaText}`,
+      `Δt₀ = Δt / γ = 30 yr ÷ ${gammaText} = ${formatTime(martyTime)}`,
+    ]);
+
+  return {
+    out,
+    compare: movieVsPhysics('88 mph', `${(1 - epsGamma30).toFixed(4)}c, about ${bigNumber(neededMph)} mph`),
+    verdict: {
+      type: 'busted',
+      title: 'Busted',
+      text: `At 88 mph, γ is only 1 + ${sci(gm1At88)}. If Marty drove at 88 mph for 30 straight years, he would end up just ${formatTime(aheadAt88)} ahead of everyone else. Traveling 30 years in one year of his own time takes γ = 30, which is ${(1 - epsGamma30).toFixed(4)}c, about ${bigNumber(c / movieSpeed)} times faster than 88 mph.`,
+    },
+    note: `<div class="note"><b>It also only works one way.</b> Time dilation can move you into the future, but no speed can take you back to 1955.</div>`,
+  };
+}
+
+function energyPage() {
+  return `
+    <p class="meta">Claim 3 · Lesson 8</p>
+    <h2>How much energy would the trip take?</h2>
+    ${section('The claim', `<p>In the movie, 1.21 gigawatts and a run up to 88 mph are all it takes to send the 1,230 kg DeLorean through time.</p>`)}
+    ${section('The physics', `
+      <div class="formula">K = (γ − 1) mc² &nbsp;&nbsp; E = mc²</div>
+      <p>Close to light speed, kinetic energy isn't ½mv² anymore. It grows without limit as v gets closer to c. Dividing K by 1.21 GW gives how long Doc's power supply would need to run.</p>`)}
+    ${section('The numbers', speedButtons() + sliderHTML('eps') + sliderHTML('carMass') + '<div id="out"></div>')}
+    ${section('Verdict', '<div id="verdict"></div>')}`;
+}
+
+function updateEnergy() {
+  const gm1 = gammaMinusOne(inputs.eps);
+  const m = inputs.carMass;
+  const K = gm1 * m * c * c;
+  const chargeTime = K / neededPower;
+  const massUsed = K / (c * c);
+  const K88 = gammaMinusOne(eps88) * m * c * c;
+  const gm1Text = gm1 < 0.001 ? sci(gm1) : round(gm1);
+
+  const out = resultsTable([
+    ['Speed', formatSpeed(inputs.eps)],
+    ['Kinetic energy K', formatEnergy(K), true],
+    ['Time to supply it at 1.21 GW', formatTime(chargeTime), true],
+    ['Mass turned fully into energy (E = mc²)', round(massUsed) + ' kg'],
+    ['Years of all human energy use', round(K / worldEnergyPerYear)],
+    ['Energy to reach 88 mph', formatEnergy(K88)],
+  ]) + workBox([
+    `K = (γ − 1) mc² = ${gm1Text} × ${round(m)} kg × (${sci(c)} m/s)²`,
+    `&nbsp;&nbsp;= ${sci(K)} J`,
+    `t = K / P = ${sci(K)} J ÷ ${sci(neededPower)} W = ${formatTime(chargeTime)}`,
+  ]);
+
+  let verdict;
+  if (chargeTime < 60) {
+    verdict = {
+      type: 'confirmed',
+      title: '1.21 GW is plenty here',
+      text: `Supplying this energy takes only ${formatTime(chargeTime)}. But at this speed there's almost no time dilation, so there's no time travel either.`,
+    };
+  } else {
+    verdict = {
+      type: 'busted',
+      title: 'Busted',
+      text: `Getting to 88 mph takes ${formatEnergy(K88)}, which 1.21 GW supplies in ${formatTime(K88 / neededPower)}. A speed that actually bends time needs ${formatEnergy(K)}. At 1.21 GW that's ${formatTime(chargeTime)} of charging, the same as turning ${round(massUsed)} kg of matter completely into energy. Physics allows it, but nothing on Earth could power it.`,
+    };
+  }
+  return { out, compare: movieVsPhysics('1.21 GW is enough', `${formatTime(chargeTime)} of charging`), verdict };
+}
+
+function fuelPage() {
+  let isotopeButtons = '';
+  for (const name of Object.keys(halfLives)) {
+    isotopeButtons += `<button data-isotope="${name}">${name}</button>`;
+  }
+  return `
+    <p class="meta">Bonus · Lesson 3</p>
+    <h2>Would the plutonium decay?</h2>
+    ${section('The claim', `<p>In 1985 the time machine runs on plutonium that Doc stole from a group of Libyan terrorists. If a sample sat around for the movie's 30 years, how much of it would still be plutonium?</p>`)}
+    ${section('The physics', `
+      <div class="formula">N / N<sub>0</sub> = (½)<sup>t / t½</sup></div>
+      <p>In every half-life, half of the remaining radioactive nuclei decay (half-lives from NNDC NuDat 3). Weapons-grade plutonium is mostly Pu-239. The other two are here for comparison. The time axis is logarithmic so all three half-lives fit on one chart.</p>`)}
+    ${section('The numbers', `<div class="buttons">${isotopeButtons}</div><div class="buttons"><button data-years="30">30 years (the movie)</button><button data-years="halflife">One half-life</button></div>${sliderHTML('years')}<canvas id="chart"></canvas><div id="out"></div>`)}
+    ${section('Verdict', '<div id="verdict"></div>')}`;
+}
+
+function updateFuel() {
+  const halfLife = halfLives[inputs.isotope];
+  const yrs = round(inputs.years);
+  const left = fractionLeft(inputs.years, halfLife);
+  const pct = f => {
+    const p = f * 100;
+    if (p >= 99.9999) return '≈100%';
+    if (p >= 99.99) return p.toFixed(4) + '%';
+    if (p >= 1) return p.toFixed(2) + '%';
+    return round(p) + '%';
+  };
+  const out = resultsTable([
+    ['Half-life of ' + inputs.isotope, round(halfLife) + ' years'],
+    ['Half-lives that have passed', round(inputs.years / halfLife)],
+    ['Still plutonium', pct(left), true],
+    ['Decayed', pct(1 - left)],
+  ]) + workBox([`N/N₀ = (½)^(${yrs} / ${round(halfLife)}) = ${left.toPrecision(5)}`]);
+
+  let verdict;
+  if (left > 0.99) {
+    verdict = {
+      type: 'confirmed',
+      title: 'Confirmed',
+      text: `After ${yrs} years, ${pct(left)} of the ${inputs.isotope} is still there. Decay was never the problem. Doc's real problem was that he only had enough for one trip.`,
+    };
+  } else if (left > 0.5) {
+    verdict = { type: 'plausible', title: 'Mostly fine', text: `${pct(left)} of the ${inputs.isotope} is left after ${yrs} years.` };
+  } else {
+    verdict = { type: 'busted', title: 'Mostly gone', text: `Only ${pct(left)} of the ${inputs.isotope} is left after ${yrs} years. A short half-life makes a bad fuel tank.` };
+  }
+  return { out, compare: movieVsPhysics('Plutonium runs the car', `${pct(left)} left after ${yrs} years`), verdict };
+}
+
+function verdictPage() {
+  const row = (claim, movie, physics, type, word) =>
+    `<tr><td><b>${claim}</b><span>Movie: ${movie}<br>Calculated: ${physics}</span></td><td class="${type}-text">${word}</td></tr>`;
+  const lightning = power(1e9, 3e-5);
+  const solarAtEarth = flux(AU) * 2;
+  const solarAtSurface = flux(sunRadius) * 2;
+  const tripEnergy = 29 * 1230 * c * c;
+  const chargeYears = Math.round(tripEnergy / neededPower / year / 1000) * 1000;
+  const solarShort = Math.round(neededPower / solarAtEarth / 1000) * 1000;
+
+  return `
+    <p class="meta">Verdicts</p>
+    <h2>How the movie holds up</h2>
+    <p>The calculated values next to the numbers quoted in the movie, using the starting inputs on each page.</p>
+    <table class="scores">
+      ${row('Claim 1: power from lightning', '1.21 GW', `a 1 GJ bolt over 30 µs gives ${formatPower(lightning)}, but only for a moment`, 'plausible', 'Plausible')}
+      ${row('Claim 1: power from sunlight', '1.21 GW', `a 2 m² collector gets ${formatPower(solarAtEarth)} at Earth and ${formatPower(solarAtSurface)} at the Sun's surface`, 'busted', 'Busted')}
+      ${row('Claim 2: 88 mph', '88 mph', `a 30-year jump in one year needs ${(1 - epsGamma30).toFixed(4)}c (γ = 30)`, 'busted', 'Busted')}
+      ${row('Claim 2: going back to 1955', '30 years into the past', 'time dilation only moves you forward', 'busted', 'Busted')}
+      ${row('Claim 3: energy for the trip', '1.21 GW', `${sci(tripEnergy)} J at γ = 30, about ${round(chargeYears)} years at 1.21 GW`, 'busted', 'Busted')}
+      ${row('Bonus: plutonium', 'still works in 1985', `${(fractionLeft(30, 24110) * 100).toFixed(2)}% of the Pu-239 is left after 30 years`, 'confirmed', 'Confirmed')}
+    </table>
+    ${section('Conclusion', `<p>Traveling into the future is real physics. It's the twin paradox from Lesson 8. The movie's numbers are just far too small: 88 mph is about ${bigNumber(c / movieSpeed)} times too slow, sunlight comes up about ${round(solarShort)} times short of 1.21 GW, and the trip would take tens of thousands of years of charging. Lightning is the one part of Doc's plan that holds up, and only for a split second. Going back to 1955 isn't possible at any speed.</p>`)}
+    ${section('Course concepts used', `
+      <table class="concepts">
+        <tr><th>Lesson</th><th>Concept</th><th>Used in</th></tr>
+        <tr><td>Lesson 2</td><td>Luminosity and flux, F = L / 4πd²</td><td>Claim 1</td></tr>
+        <tr><td>Lesson 3</td><td>Half-life, N/N₀ = (½)^(t/t½)</td><td>Bonus</td></tr>
+        <tr><td>Lesson 8</td><td>Time dilation and the twin paradox, relativistic kinetic energy, E = mc²</td><td>Claims 2 and 3</td></tr>
+      </table>`)}
+    ${section('Sources', `
+      <ol class="refs">
+        <li>Zemeckis, R. (Director). (1985). <i>Back to the Future</i> [Film]. Universal Pictures.</li>
+        <li>ASTR 12600 lecture slides, Lessons 2, 3 and 8. University of Chicago, Autumn 2026.</li>
+        <li>Williams, D. R. <i>Sun Fact Sheet</i>. NASA Goddard Space Flight Center, NSSDCA. Solar luminosity 3.828 × 10<sup>26</sup> W, solar radius 695,700 km. https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html</li>
+        <li>International Astronomical Union (2012). Resolution B2: the astronomical unit, 1 AU = 149,597,870,700 m.</li>
+        <li>National Nuclear Data Center. <i>NuDat 3</i>. Brookhaven National Laboratory. Half-lives: Pu-239 24,110 yr, Pu-238 87.7 yr, Pu-241 14.29 yr. https://www.nndc.bnl.gov/nudat3/</li>
+        <li>Rakov, V. A., &amp; Uman, M. A. (2003). <i>Lightning: Physics and Effects</i>. Cambridge University Press. Energy of a lightning flash (about 10<sup>9</sup> J) and return-stroke duration (tens of microseconds).</li>
+        <li>National Weather Service. <i>Understanding Lightning</i>. NOAA. https://www.weather.gov/safety/lightning-science-overview</li>
+        <li>DeLorean Motor Company. DMC-12 specifications: curb weight about 1,230 kg (2,712 lb). https://delorean.com</li>
+        <li>Energy Institute (2024). <i>Statistical Review of World Energy</i>. World primary energy use about 620 EJ (6.2 × 10<sup>20</sup> J) in 2023.</li>
+      </ol>`)}
+    <p class="sign">Peyton Wehner · ASTR 12600 · Autumn 2026<br>This site was created through vibecoding (AI-assisted coding).</p>`;
+}
+
+const pages = {
+  home: { build: homePage },
+  power: { build: powerPage, update: updatePower },
+  speed: { build: speedPage, update: updateSpeed },
+  energy: { build: energyPage, update: updateEnergy },
+  fuel: { build: fuelPage, update: updateFuel },
+  verdict: { build: verdictPage },
+};
+
+// where the camera glides for each page: [camera position, look-at point]
+const cameraViews = {
+  home:    { pos: [6.4, 3.3, 8.4], look: [-0.2, 1.4, 0] },
+  power:   { pos: [2.6, 3.4, 4.6], look: [0, 2.6, 0] },
+  speed:   { pos: [2.6, 3.4, 4.6], look: [0, 2.6, 0] },
+  energy:  { pos: [2.6, 3.4, 4.6], look: [0, 2.6, 0] },
+  fuel:    { pos: [-4.2, 2.3, 4.6], look: [-2.2, 0.7, 0.6] },
+  verdict: { pos: [7.5, 4.6, 9.5], look: [-0.2, 1.4, 0] },
+};
+
+const page = document.getElementById('page');
+const panel = document.getElementById('panel');
+
+function showPage(name) {
+  if (!pages[name]) name = 'home';
+  const changed = name !== currentPage;
+  currentPage = name;
+  page.innerHTML = pages[name].build();
+  panel.scrollTop = 0;
+  page.classList.remove('enter');
+  void page.offsetWidth; // restart the fade-in animation
+  page.classList.add('enter');
+  if (changed || !flyTo) flyTo = cameraViews[name] || cameraViews.home;
+  for (const button of document.querySelectorAll('nav button')) {
+    button.classList.toggle('current', button.dataset.go === name);
+  }
+  for (const label of document.querySelectorAll('.tag3d')) {
+    label.classList.toggle('on', label.dataset.go === name);
+  }
+  updatePage();
+  history.replaceState(null, '', location.pathname + location.search + (name === 'home' ? '' : '#' + name));
+}
+
+function updatePage(source) {
+  const p = pages[currentPage];
+  if (!p.update) return;
+  charge = 1;
+  const result = p.update();
+  page.querySelector('#out').innerHTML = result.out;
+  page.querySelector('#verdict').innerHTML = result.compare + verdictBox(result.verdict) + (result.note || '');
+
+  for (const output of page.querySelectorAll('output[data-for]')) {
+    const key = output.dataset.for;
+    output.innerHTML = sliders[key].show(inputs[key]);
+  }
+  for (const input of page.querySelectorAll('input[data-key]')) {
+    // never rewrite the slider the user is dragging (some browsers drop the drag if you do)
+    if (input !== source && input !== document.activeElement) input.value = valueToSlider(input.dataset.key, inputs[input.dataset.key]);
+  }
+  for (const button of page.querySelectorAll('[data-years]')) {
+    const target = button.dataset.years === 'halflife' ? halfLives[inputs.isotope] : Number(button.dataset.years);
+    button.classList.toggle('on', Math.abs(inputs.years - target) / target < 0.01);
+  }
+  for (const button of page.querySelectorAll('[data-speed]')) {
+    const preset = speedPresets[button.dataset.speed];
+    button.classList.toggle('on', Math.abs(Math.log10(preset / inputs.eps)) < 1e-9);
+  }
+  for (const button of page.querySelectorAll('[data-isotope]')) {
+    button.classList.toggle('on', button.dataset.isotope === inputs.isotope);
+  }
+  if (currentPage === 'fuel') drawDecayChart();
+}
+
+function onSlide(event) {
+  const key = event.target.dataset.key;
+  if (!key) return;
+  inputs[key] = sliderToValue(key, event.target.value);
+  updatePage(event.target);
+}
+page.addEventListener('input', onSlide);
+page.addEventListener('change', onSlide);
+
+document.addEventListener('click', event => {
+  const target = event.target.closest('button, .tag3d');
+  if (!target) return;
+  const data = target.dataset;
+  if (data.go) {
+    showPage(data.go);
+  } else if (data.source) {
+    powerSource = data.source;
+    showPage('power');
+  } else if (data.speed) {
+    inputs.eps = speedPresets[data.speed];
+    updatePage();
+  } else if (data.isotope) {
+    inputs.isotope = data.isotope;
+    updatePage();
+  } else if (data.years) {
+    inputs.years = data.years === 'halflife' ? halfLives[inputs.isotope] : Number(data.years);
+    updatePage();
+  }
+});
+
+function drawDecayChart() {
+  const canvas = page.querySelector('#chart');
+  if (!canvas) return;
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  const W = canvas.clientWidth;
+  const H = canvas.clientHeight;
+  canvas.width = W * ratio;
+  canvas.height = H * ratio;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(ratio, ratio);
+
+  const left = 40, right = 14, top = 14, bottom = 26;
+  const maxExp = 5; // log time axis: 1 year to 100,000 years
+  const xFor = t => left + (Math.log10(Math.max(t, 1)) / maxExp) * (W - left - right);
+  const yFor = f => top + (1 - f) * (H - top - bottom);
+
+  ctx.font = '11px Consolas, monospace';
+  ctx.fillStyle = '#7b7f88';
+  ctx.strokeStyle = '#e5e7eb';
+  ctx.lineWidth = 1;
+  for (const f of [0, 0.5, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(left, yFor(f));
+    ctx.lineTo(W - right, yFor(f));
+    ctx.stroke();
+    ctx.fillText(f * 100 + '%', 4, yFor(f) + 4);
+  }
+  const tickText = ['1 yr', '10', '100', '1,000', '10,000', '100,000 yr'];
+  for (let e = 0; e <= maxExp; e++) {
+    let shift = e === 0 ? 0 : 14;
+    if (e === maxExp) shift = 62;
+    ctx.fillText(tickText[e], xFor(Math.pow(10, e)) - shift, H - 8);
+  }
+
+  for (const [name, halfLife] of Object.entries(halfLives)) {
+    const selected = name === inputs.isotope;
+    ctx.beginPath();
+    for (let i = 0; i <= 300; i++) {
+      const t = Math.pow(10, maxExp * i / 300);
+      const x = xFor(t);
+      const y = yFor(fractionLeft(t, halfLife));
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = selected ? '#374151' : 'rgba(100, 104, 112, .3)';
+    ctx.lineWidth = selected ? 2.5 : 1.2;
+    ctx.stroke();
+    // label each curve at its half-life point
+    ctx.fillStyle = selected ? '#374151' : 'rgba(100, 104, 112, .7)';
+    ctx.fillText(name, xFor(halfLife) + 6, yFor(0.5) - 6);
+  }
+
+  const now = fractionLeft(inputs.years, halfLives[inputs.isotope]);
+  ctx.strokeStyle = 'rgba(55, 65, 81, .45)';
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(xFor(inputs.years), top);
+  ctx.lineTo(xFor(inputs.years), H - bottom);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#374151';
+  ctx.beginPath();
+  ctx.arc(xFor(inputs.years), yFor(now), 5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+window.addEventListener('resize', () => {
+  if (currentPage === 'fuel') drawDecayChart();
+});
+
+if (new URLSearchParams(location.search).get('source') === 'solar') powerSource = 'solar';
+showPage(location.hash.slice(1) || 'home');
+
+const stage = document.getElementById('stage');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.prepend(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.domElement.className = 'labels';
+stage.appendChild(labelRenderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x07090d);
+scene.fog = new THREE.Fog(0x07090d, 14, 32);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+camera.position.set(6.4, 3.3, 8.4);
+const cameraParam = new URLSearchParams(location.search).get('cam');
+if (cameraParam) camera.position.set(...cameraParam.split(',').map(Number));
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(-0.2, 1.4, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.minDistance = 4.5;
+controls.maxDistance = 15;
+controls.maxPolarAngle = 1.5;
+controls.enablePan = false;
+controls.autoRotate = !cameraParam;
+controls.autoRotateSpeed = 0.45;
+controls.addEventListener('start', () => { controls.autoRotate = false; flyTo = null; });
+if (cameraParam) flyTo = null;
+const flyPos = new THREE.Vector3();
+const flyLook = new THREE.Vector3();
+
+function glowMaterial(color) {
+  return new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.7), toneMapped: false });
+}
+
+const sky = new THREE.HemisphereLight(0x8fb4ff, 0x0b0d12, 0.3);
+
+function addLights() {
+  scene.add(sky);
+
+  const sun = new THREE.DirectionalLight(0xffffff, 1.25);
+  sun.position.set(4, 9, 5);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -5;
+  sun.shadow.camera.right = 5;
+  sun.shadow.camera.top = 5;
+  sun.shadow.camera.bottom = -5;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 25;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.radius = 4;
+  scene.add(sun);
+
+  const fill = new THREE.DirectionalLight(0xc9d6ff, 0.35);
+  fill.position.set(-6, 4, 3);
+  scene.add(fill);
+
+  const cyan = new THREE.PointLight(0x29e0ff, 30, 14);
+  cyan.position.set(-4.5, 2.6, -3);
+  scene.add(cyan);
+
+  const violet = new THREE.PointLight(0xa66bff, 24, 14);
+  violet.position.set(4.5, 2.2, -4);
+  scene.add(violet);
+}
+
+function addFloor() {
+  const mirror = new Reflector(new THREE.CircleGeometry(16, 72), {
+    clipBias: 0.003,
+    textureWidth: 512,
+    textureHeight: 512,
+    color: 0x3a3e44,
+  });
+  mirror.rotation.x = -Math.PI / 2;
+  scene.add(mirror);
+
+  const darken = new THREE.Mesh(
+    new THREE.CircleGeometry(16, 72),
+    new THREE.MeshBasicMaterial({ color: 0x07090d, transparent: true, opacity: 0.93 })
+  );
+  darken.rotation.x = -Math.PI / 2;
+  darken.position.y = 0.002;
+  scene.add(darken);
+
+  const shadows = new THREE.Mesh(new THREE.CircleGeometry(16, 72), new THREE.ShadowMaterial({ opacity: 0.55 }));
+  shadows.rotation.x = -Math.PI / 2;
+  shadows.position.y = 0.004;
+  shadows.receiveShadow = true;
+  scene.add(shadows);
+
+  for (const [radius, thickness] of [[3.4, 0.016], [3.65, 0.008]]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, thickness, 8, 160), glowMaterial(0x29e0ff));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.01;
+    scene.add(ring);
+  }
+}
+
+function brushedSteelTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#b9bec4';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < 6000; i++) {
+    const x = Math.random() * canvas.width;
+    const y = Math.random() * canvas.height;
+    const length = 80 + Math.random() * 700;
+    const shade = Math.random() < 0.5 ? 255 : 40;
+    ctx.strokeStyle = `rgba(${shade}, ${shade}, ${shade}, ${0.012 + Math.random() * 0.03})`;
+    ctx.lineWidth = 0.5 + Math.random() * 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + length, y);
+    ctx.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(0.8, 4);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+const grain = brushedSteelTexture();
+const steel = new THREE.MeshStandardMaterial({ color: 0xffffff, map: grain, roughnessMap: grain, metalness: 0.88, roughness: 0.42, envMapIntensity: 0.75 });
+const plainSteel = new THREE.MeshStandardMaterial({ color: 0xb7bcc2, metalness: 0.88, roughness: 0.36, envMapIntensity: 0.75, side: THREE.DoubleSide });
+const glass = new THREE.MeshStandardMaterial({ color: 0x06080b, metalness: 0.4, roughness: 0.05, envMapIntensity: 1.3, side: THREE.DoubleSide });
+const blackTrim = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.7, metalness: 0.15, side: THREE.DoubleSide });
+
+const car = new THREE.Group();
+scene.add(car);
+
+function addPart(geometry, material, position, rotation) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(...position);
+  if (rotation) mesh.rotation.set(...rotation);
+  car.add(mesh);
+  return mesh;
+}
+
+function buildCarBody() {
+  const outline = [
+    [2.10, 0.26], [2.12, 0.50], [2.02, 0.62],
+    [0.62, 0.865],
+    [-1.80, 0.935], [-2.13, 0.93], [-2.15, 0.30],
+    [-1.70, 0.22],
+    [-1.66, 0.22], [-1.62, 0.58], [-1.54, 0.70], [-1.42, 0.73], [-1.00, 0.73], [-0.88, 0.70], [-0.80, 0.58], [-0.76, 0.22],
+    [0.75, 0.20],
+    [0.79, 0.56], [0.87, 0.68], [0.99, 0.71], [1.41, 0.71], [1.53, 0.68], [1.61, 0.56], [1.65, 0.20],
+  ];
+  const shape = new THREE.Shape();
+  shape.moveTo(outline[0][0], outline[0][1]);
+  for (let i = 1; i < outline.length; i++) shape.lineTo(outline[i][0], outline[i][1]);
+  shape.closePath();
+
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: 1.8, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
+  geometry.translate(0, 0, -0.9);
+  const body = new THREE.Mesh(geometry, steel);
+  body.castShadow = true;
+  body.receiveShadow = true;
+  car.add(body);
+
+  for (const axle of [1.2, -1.21]) {
+    addPart(new THREE.BoxGeometry(0.86, 0.52, 1.36), blackTrim, [axle, 0.46, 0]);
+  }
+}
+
+function buildCabin() {
+  const stations = [
+    { x: 0.62, bottom: 0.865, top: 0.865, bottomWidth: 0.80, topWidth: 0.80 },
+    { x: -0.18, bottom: 0.885, top: 1.135, bottomWidth: 0.82, topWidth: 0.64 },
+    { x: -0.62, bottom: 0.895, top: 1.135, bottomWidth: 0.83, topWidth: 0.64 },
+    { x: -1.80, bottom: 0.935, top: 0.935, bottomWidth: 0.86, topWidth: 0.80 },
+  ];
+
+  function corner(station, side, isTop) {
+    const y = isTop ? station.top : station.bottom;
+    const z = side * (isTop ? station.topWidth : station.bottomWidth);
+    return new THREE.Vector3(station.x, y, z);
+  }
+
+  function sidePanel(i, side) {
+    const a = stations[i];
+    const b = stations[i + 1];
+    return [corner(a, side, false), corner(b, side, false), corner(b, side, true), corner(a, side, true)];
+  }
+
+  function topPanel(i) {
+    const a = stations[i];
+    const b = stations[i + 1];
+    return [corner(a, 1, true), corner(b, 1, true), corner(b, -1, true), corner(a, -1, true)];
+  }
+
+  function makeSurface(panels, material) {
+    const points = [];
+    for (const [p1, p2, p3, p4] of panels) {
+      points.push(...p1.toArray(), ...p2.toArray(), ...p3.toArray());
+      points.push(...p1.toArray(), ...p3.toArray(), ...p4.toArray());
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.castShadow = true;
+    car.add(mesh);
+  }
+
+  makeSurface([topPanel(0), sidePanel(0, 1), sidePanel(0, -1), sidePanel(1, 1), sidePanel(1, -1)], glass);
+  makeSurface([topPanel(1)], plainSteel);
+  makeSurface([sidePanel(2, 1), sidePanel(2, -1)], plainSteel);
+  makeSurface([topPanel(2)], blackTrim);
+
+  const roofBack = stations[2];
+  const deck = stations[3];
+  const angle = Math.atan2(roofBack.top - deck.top, roofBack.x - deck.x);
+  const slatMaterial = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.55, metalness: 0.3 });
+  for (let k = 0; k < 9; k++) {
+    const t = (k + 0.5) / 9;
+    const x = roofBack.x + (deck.x - roofBack.x) * t;
+    const y = roofBack.top + (deck.top - roofBack.top) * t;
+    const width = roofBack.topWidth + (deck.topWidth - roofBack.topWidth) * t;
+    addPart(new THREE.BoxGeometry(0.06, 0.018, 2 * width - 0.06), slatMaterial, [x, y + 0.014, 0], [0, 0, angle]);
+  }
+}
+
+function buildCarDetails() {
+  addPart(new THREE.BoxGeometry(0.12, 0.25, 1.80), blackTrim, [2.13, 0.37, 0]);
+  addPart(new THREE.BoxGeometry(0.12, 0.24, 1.80), blackTrim, [-2.19, 0.40, 0]);
+
+  const tilt = Math.atan2(0.10, 0.12);
+  addPart(new THREE.BoxGeometry(0.04, 0.12, 1.62), blackTrim, [2.10, 0.57, 0], [0, 0, tilt]);
+  for (const z of [-0.66, -0.36, 0.36, 0.66]) {
+    addPart(new THREE.BoxGeometry(0.02, 0.07, 0.24), glowMaterial(0xfff2d8), [2.125, 0.585, z], [0, 0, tilt]);
+  }
+
+  addPart(new THREE.BoxGeometry(0.03, 0.26, 1.76), blackTrim, [-2.18, 0.72, 0]);
+  for (const z of [-0.6, 0.6]) addPart(new THREE.BoxGeometry(0.02, 0.17, 0.46), glowMaterial(0xff2a22), [-2.198, 0.72, z]);
+  for (const z of [-0.3, 0.3]) addPart(new THREE.BoxGeometry(0.02, 0.17, 0.12), glowMaterial(0xff9a2a), [-2.198, 0.72, z]);
+  for (const y of [0.665, 0.72, 0.775]) addPart(new THREE.BoxGeometry(0.015, 0.008, 1.7), blackTrim, [-2.205, y, 0]);
+
+  for (const side of [1, -1]) {
+    addPart(new THREE.BoxGeometry(1.48, 0.05, 0.02), blackTrim, [0, 0.47, side * 0.935]);
+    addPart(new THREE.BoxGeometry(0.012, 0.42, 0.006), blackTrim, [0.60, 0.66, side * 0.933]);
+    addPart(new THREE.BoxGeometry(0.012, 0.45, 0.006), blackTrim, [-0.66, 0.67, side * 0.933]);
+    addPart(new THREE.BoxGeometry(0.12, 0.07, 0.1), plainSteel, [0.46, 0.93, side * 0.95]);
+  }
+
+  addPart(new THREE.CylinderGeometry(0.16, 0.17, 0.2, 28), plainSteel, [-1.97, 1.065, 0]);
+  addPart(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 28), blackTrim, [-1.97, 1.175, 0]);
+
+  const vent = new THREE.CylinderGeometry(0.05, 0.05, 0.1, 20);
+  vent.rotateZ(Math.PI / 2);
+  const ventLight = new THREE.CircleGeometry(0.035, 20);
+  ventLight.rotateY(-Math.PI / 2);
+  for (const z of [-0.5, -0.32, -0.14, 0.14, 0.32, 0.5]) {
+    addPart(vent, blackTrim, [-2.26, 0.40, z]);
+    addPart(ventLight, glowMaterial(0x1a7d99), [-2.312, 0.40, z]);
+  }
+
+  return addPart(new THREE.CylinderGeometry(0.018, 0.018, 1.29, 8), plainSteel, [-2.0, 1.61, -0.42]);
+}
+
+function hubcapTexture() {
+  const size = 256;
+  const r = size / 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#16171a';
+  ctx.fillRect(0, 0, size, size);
+  const shine = ctx.createRadialGradient(r, r, 8, r, r, r);
+  shine.addColorStop(0, '#eceef0');
+  shine.addColorStop(1, '#8f959c');
+  ctx.fillStyle = shine;
+  ctx.beginPath();
+  ctx.arc(r, r, r * 0.97, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#1d1f23';
+  for (let i = 0; i < 14; i++) {
+    ctx.save();
+    ctx.translate(r, r);
+    ctx.rotate(i / 14 * Math.PI * 2);
+    ctx.beginPath();
+    ctx.roundRect(-7, r * 0.36, 14, r * 0.46, 6);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.fillStyle = '#c3c8cd';
+  ctx.beginPath();
+  ctx.arc(r, r, r * 0.22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2a2c30';
+  ctx.beginPath();
+  ctx.arc(r, r, r * 0.07, 0, Math.PI * 2);
+  ctx.fill();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function buildWheels() {
+  const hubcap = new THREE.MeshStandardMaterial({ map: hubcapTexture(), metalness: 0.6, roughness: 0.35 });
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.9 });
+  const tire = new THREE.CylinderGeometry(0.31, 0.31, 0.22, 40);
+  tire.rotateX(Math.PI / 2);
+  const cap = new THREE.CircleGeometry(0.225, 40);
+
+  for (const x of [1.2, -1.21]) {
+    for (const side of [1, -1]) {
+      const wheel = addPart(tire, rubber, [x, 0.31, side * 0.8]);
+      wheel.castShadow = true;
+      addPart(cap, hubcap, [x, 0.31, side * 0.911], [0, side > 0 ? 0 : Math.PI, 0]);
+    }
+  }
+}
+
+const clickable = [];
+const casePosition = new THREE.Vector3(-2.85, 0.15, 0.85);
+const caseMaterial = new THREE.MeshStandardMaterial({ color: 0xf2c418, roughness: 0.45, metalness: 0.2, emissive: 0x6b5200, emissiveIntensity: 0.2 });
+
+function buildPlutoniumCase() {
+  const box = addPart(new THREE.BoxGeometry(0.5, 0.3, 0.36), caseMaterial, casePosition.toArray(), [0, 0.5, 0]);
+  box.castShadow = true;
+  addPart(new THREE.TorusGeometry(0.07, 0.012, 6, 16, Math.PI), blackTrim, [casePosition.x, casePosition.y + 0.15, casePosition.z], [0, 0.5, 0]);
+
+  const hitBox = addPart(new THREE.BoxGeometry(0.8, 0.6, 0.7), new THREE.MeshBasicMaterial({ visible: false }), casePosition.toArray());
+  hitBox.userData.page = 'fuel';
+  clickable.push(hitBox);
+}
+
+function addLabel(text, color, pageName, parent, position) {
+  const div = document.createElement('div');
+  div.className = 'tag3d';
+  div.innerHTML = `<i></i>${text}`;
+  div.dataset.go = pageName;
+  div.style.setProperty('--c', color);
+  const label = new CSS2DObject(div);
+  label.position.copy(position);
+  parent.add(label);
+}
+
+const capacitor = new THREE.Group();
+const center = new THREE.Vector3(0, 0.02, 0.12);
+const centerMaterial = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveIntensity: 2.2 });
+const arms = [];
+
+function buildFluxCapacitor() {
+  capacitor.position.set(0, 2.75, 0);
+  capacitor.scale.setScalar(1.2);
+  scene.add(capacitor);
+
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.65, 0.3), new THREE.MeshStandardMaterial({ color: 0x2b3039, metalness: 0.75, roughness: 0.42 }));
+  housing.position.z = -0.13;
+  housing.castShadow = true;
+  capacitor.add(housing);
+
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 1.42), new THREE.MeshStandardMaterial({ color: 0x0b0e13, roughness: 0.55, metalness: 0.4 }));
+  back.position.z = 0.025;
+  capacitor.add(back);
+
+  const frame = new THREE.MeshStandardMaterial({ color: 0x4a515c, metalness: 0.85, roughness: 0.3 });
+  for (const [w, h, x, y] of [[1.24, 0.06, 0, 0.74], [1.24, 0.06, 0, -0.74], [0.06, 1.5, 0.61, 0], [0.06, 1.5, -0.61, 0]]) {
+    const piece = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.07), frame);
+    piece.position.set(x, y, 0.04);
+    capacitor.add(piece);
+  }
+
+  const armList = [
+    { page: 'power', angle: 150, color: 0xffb547, label: 'Power', css: '#ffb547' },
+    { page: 'speed', angle: 30, color: 0x4fd8ff, label: 'Speed', css: '#4fd8ff' },
+    { page: 'energy', angle: 270, color: 0xb48cff, label: 'Energy', css: '#b48cff' },
+  ];
+  const length = 0.5;
+  const up = new THREE.Vector3(0, 1, 0);
+  const tubeGlass = new THREE.MeshStandardMaterial({ color: 0xa8dcff, transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0.1, depthWrite: false });
+
+  armList.forEach((arm, index) => {
+    const radians = arm.angle * Math.PI / 180;
+    const direction = new THREE.Vector3(Math.cos(radians), Math.sin(radians), 0);
+    const end = center.clone().addScaledVector(direction, length);
+    const middle = center.clone().addScaledVector(direction, length / 2);
+    const turn = new THREE.Quaternion().setFromUnitVectors(up, direction);
+
+    const coreMaterial = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: arm.color, emissiveIntensity: 2 });
+    const bulbMaterial = coreMaterial.clone();
+
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, length, 24, 1, true), tubeGlass);
+    tube.position.copy(middle);
+    tube.quaternion.copy(turn);
+
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, length, 12), coreMaterial);
+    core.position.copy(middle);
+    core.quaternion.copy(turn);
+
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.095, 24, 16), bulbMaterial);
+    bulb.position.copy(end);
+
+    const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.08, 20), frame);
+    socket.position.copy(center.clone().addScaledVector(direction, length + 0.07));
+    socket.quaternion.copy(turn);
+
+    const hitBox = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, length + 0.25, 8), new THREE.MeshBasicMaterial({ visible: false }));
+    hitBox.position.copy(center.clone().addScaledVector(direction, (length + 0.1) / 2));
+    hitBox.quaternion.copy(turn);
+    hitBox.userData.page = arm.page;
+    clickable.push(hitBox);
+
+    capacitor.add(tube, core, bulb, socket, hitBox);
+
+    const dots = [];
+    for (let i = 0; i < 3; i++) {
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), glowMaterial(0xffffff));
+      capacitor.add(dot);
+      dots.push(dot);
+    }
+
+    addLabel(arm.label, arm.css, arm.page, capacitor, center.clone().addScaledVector(direction, length + 0.42));
+    arms.push({ page: arm.page, index, end, coreMaterial, bulbMaterial, dots });
+  });
+
+  const middleLight = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 16), centerMaterial);
+  middleLight.position.copy(center);
+  capacitor.add(middleLight);
+}
+
+const boltMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xd8ecff).multiplyScalar(2.2), toneMapped: false });
+const rodTop = new THREE.Vector3(-2.0, 2.25, -0.42);
+let bolt = null;
+let nextBolt = 0;
+
+function makeBolt() {
+  if (bolt) {
+    scene.remove(bolt);
+    bolt.geometry.dispose();
+  }
+  const steps = 16;
+  const start = new THREE.Vector3(-1.4 + (Math.random() - 0.5) * 1.5, 11, -2 + (Math.random() - 0.5) * 2);
+  const points = [];
+  for (let i = 0; i <= steps; i++) {
+    const p = start.clone().lerp(rodTop, i / steps);
+    if (i > 0 && i < steps) {
+      p.x += (Math.random() - 0.5) * 0.55;
+      p.z += (Math.random() - 0.5) * 0.55;
+    }
+    points.push(p);
+  }
+  const path = new THREE.CurvePath();
+  for (let i = 0; i < steps; i++) path.add(new THREE.LineCurve3(points[i], points[i + 1]));
+  bolt = new THREE.Mesh(new THREE.TubeGeometry(path, steps * 4, 0.022, 5, false), boltMaterial);
+  scene.add(bolt);
+}
+
+addLights();
+addFloor();
+buildCarBody();
+buildCabin();
+const lightningRod = buildCarDetails();
+buildWheels();
+buildPlutoniumCase();
+buildFluxCapacitor();
+addLabel('Bonus', '#f2c418', 'fuel', car, casePosition.clone().add(new THREE.Vector3(0, 0.5, 0)));
+for (const label of document.querySelectorAll('.tag3d')) label.classList.toggle('on', label.dataset.go === currentPage);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.42, 0.35, 1.0));
+composer.addPass(new OutputPass());
+
+function resize() {
+  const w = stage.clientWidth;
+  const h = stage.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+  labelRenderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.fov = w / h < 1 ? 52 : 36;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+resize();
+
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+const canvas = renderer.domElement;
+let hovered = null;
+let pressStart = null;
+
+function objectUnderMouse(event) {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(clickable, false);
+  return hits.length ? hits[0].object.userData.page : null;
+}
+
+canvas.addEventListener('pointerdown', event => {
+  pressStart = { x: event.clientX, y: event.clientY };
+});
+canvas.addEventListener('pointerup', event => {
+  if (pressStart && Math.hypot(event.clientX - pressStart.x, event.clientY - pressStart.y) < 6) {
+    const target = objectUnderMouse(event);
+    if (target) showPage(target);
+  }
+  pressStart = null;
+});
+canvas.addEventListener('pointermove', event => {
+  hovered = objectUnderMouse(event);
+  canvas.style.cursor = hovered ? 'pointer' : 'grab';
+});
+canvas.addEventListener('pointerleave', () => { hovered = null; });
+
+const clock = new THREE.Clock();
+
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  // smooth camera glide to the current page's view (cancelled as soon as the user drags)
+  if (flyTo) {
+    const k = 1 - Math.exp(-dt * 2.6);
+    flyPos.set(...flyTo.pos);
+    flyLook.set(...flyTo.look);
+    camera.position.lerp(flyPos, k);
+    controls.target.lerp(flyLook, k);
+    if (camera.position.distanceTo(flyPos) < 0.01 && controls.target.distanceTo(flyLook) < 0.01) {
+      flyTo = null;
+      controls.autoRotate = currentPage === 'home' || currentPage === 'verdict';
+    } else {
+      controls.autoRotate = false;
+    }
+  }
+  charge = Math.max(0, charge - dt * 2.2);
+  controls.update();
+
+  capacitor.rotation.y = Math.atan2(camera.position.x - capacitor.position.x, camera.position.z - capacitor.position.z);
+  capacitor.position.y = 2.75 + Math.sin(t * 1.2) * 0.04;
+
+  const onArmPage = ['power', 'speed', 'energy'].includes(currentPage);
+  for (const arm of arms) {
+    const selected = currentPage === arm.page;
+    const dimmed = onArmPage && !selected;
+    let brightness = 2.2;
+    if (selected) brightness = 6 + charge * 5;
+    else if (hovered === arm.page) brightness = 4;
+    else if (dimmed) brightness = 0.9;
+
+    arm.coreMaterial.emissiveIntensity = brightness + Math.sin(t * 5 + arm.index * 2.1) * 0.5;
+    arm.bulbMaterial.emissiveIntensity = brightness * 1.15;
+    arm.dots.forEach((dot, j) => {
+      const progress = (t * (selected ? 1.6 : 0.8) + j / 3 + arm.index * 0.17) % 1;
+      dot.position.lerpVectors(arm.end, center, progress);
+      dot.visible = !dimmed;
+    });
+  }
+  centerMaterial.emissiveIntensity = 2.2 + Math.sin(t * 3) * 0.6 + (onArmPage ? charge * 4 : 0);
+
+  if (currentPage === 'fuel' || hovered === 'fuel') caseMaterial.emissiveIntensity = 0.9 + Math.sin(t * 4) * 0.3 + (currentPage === 'fuel' ? charge * 1.5 : 0);
+  else caseMaterial.emissiveIntensity = 0.2;
+
+  const lightningOn = currentPage === 'power' && powerSource === 'lightning';
+  lightningRod.visible = lightningOn;
+  if (lightningOn && t > nextBolt) {
+    makeBolt();
+    bolt.visible = Math.random() < 0.75;
+    nextBolt = t + 0.06 + Math.random() * 0.12;
+  }
+  if (!lightningOn && bolt) bolt.visible = false;
+  sky.intensity = lightningOn && bolt && bolt.visible ? 0.75 : 0.3;
+
+  composer.render();
+  labelRenderer.render(scene, camera);
+}
+
+renderer.setAnimationLoop(animate);
+</script>
+</body>
+</html>
